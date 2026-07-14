@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stundenzettel</title>
+<style>
+  :root{
+    --ink:#1c1a17;
+    --paper:#efe9df;
+    --line:#c9c0af;
+    --brass:#8a6a3f;
+    --brass-dark:#5f4a2c;
+    --ok:#3d5a3d;
+    --mono: 'Courier New', ui-monospace, monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    background-image:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.025) 0px, rgba(0,0,0,0.025) 1px, transparent 1px, transparent 26px);
+    color:var(--ink);
+    font-family:'Georgia', 'Times New Roman', serif;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:640px;margin:0 auto;}
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    border-bottom:3px solid var(--ink);
+    padding-bottom:10px;
+    margin-bottom:4px;
+  }
+  h1{
+    font-size:1.5rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    margin:0;
+    font-weight:700;
+  }
+  .stamp{
+    font-family:var(--mono);
+    font-size:0.7rem;
+    color:var(--brass-dark);
+    border:1px solid var(--brass-dark);
+    padding:2px 8px;
+    transform:rotate(-2deg);
+    white-space:nowrap;
+  }
+  .sub{
+    font-family:var(--mono);
+    font-size:0.75rem;
+    color:#6b6357;
+    margin:6px 0 20px;
+  }
+
+  .card{
+    background:#fbf9f4;
+    border:1px solid var(--line);
+    box-shadow:2px 2px 0 rgba(0,0,0,0.06);
+    padding:16px;
+    margin-bottom:22px;
+  }
+  .card h2{
+    font-size:0.8rem;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    margin:0 0 12px;
+    color:var(--brass-dark);
+    border-bottom:1px dashed var(--line);
+    padding-bottom:8px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px 12px;
+  }
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field.full{grid-column:1/-1;}
+  label{
+    font-family:var(--mono);
+    font-size:0.68rem;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    color:#75695a;
+  }
+  input{
+    font-family:var(--mono);
+    font-size:0.95rem;
+    padding:8px 9px;
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+  }
+  input:focus{outline:2px solid var(--brass);outline-offset:1px;}
+
+  .preview{
+    margin-top:14px;
+    padding-top:12px;
+    border-top:1px dashed var(--line);
+    font-family:var(--mono);
+    font-size:0.85rem;
+    display:flex;
+    justify-content:space-between;
+    color:var(--brass-dark);
+  }
+
+  button{
+    width:100%;
+    margin-top:14px;
+    padding:11px;
+    background:var(--ink);
+    color:#f2ede3;
+    border:none;
+    font-family:var(--mono);
+    font-size:0.85rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    cursor:pointer;
+  }
+  button:active{background:var(--brass-dark);}
+  button:disabled{opacity:0.5;cursor:default;}
+
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-family:var(--mono);
+    font-size:0.8rem;
+  }
+  th,td{
+    padding:8px 6px;
+    border-bottom:1px solid var(--line);
+    text-align:left;
+  }
+  th{
+    text-transform:uppercase;
+    font-size:0.62rem;
+    letter-spacing:0.05em;
+    color:#75695a;
+  }
+  td.num, th.num{text-align:right;}
+  tr:last-child td{border-bottom:none;}
+  .del{
+    background:none;border:none;color:#a33;
+    font-family:var(--mono);cursor:pointer;
+    width:auto;margin:0;padding:0 4px;font-size:0.9rem;
+  }
+  .row-main{cursor:pointer;}
+  .row-main:active{background:rgba(138,106,63,0.08);}
+  .chevron{
+    display:inline-block;
+    color:var(--brass-dark);
+    font-size:0.7rem;
+    margin-right:4px;
+    transition:transform 0.15s ease;
+  }
+  .row-main.open .chevron{transform:rotate(90deg);}
+  .row-detail td{
+    background:#f5f1e8;
+    padding:0;
+    border-bottom:1px solid var(--line);
+  }
+  .row-detail .inner{
+    padding:10px 6px 12px 20px;
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+  }
+  .row-detail .stat label{display:block;font-size:0.6rem;}
+  .row-detail .stat span{
+    display:block;
+    font-size:0.85rem;
+    color:var(--ink);
+    margin-top:2px;
+  }
+  .row-detail .missing{
+    padding:10px 6px 12px 20px;
+    font-size:0.72rem;
+    color:#9a9082;
+    font-style:italic;
+  }
+
+  .totals{
+    display:flex;
+    justify-content:space-between;
+    margin-top:14px;
+    padding-top:12px;
+    border-top:3px double var(--ink);
+    font-family:var(--mono);
+  }
+  .totals .num{font-size:1.15rem;font-weight:700;color:var(--ok);}
+  .totals .label{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:#6b6357;}
+
+  .empty{
+    font-family:var(--mono);
+    font-size:0.8rem;
+    color:#9a9082;
+    text-align:center;
+    padding:20px 0;
+  }
+  .month-title{
+    font-family:var(--mono);
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--brass-dark);
+    background:#efe9df;
+    border-top:2px solid var(--ink);
+    padding:10px 6px;
+    margin-top:10px;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+  }
+  .month-title:first-child{margin-top:0;}
+  .month-title .m-chevron{
+    display:inline-block;
+    transition:transform 0.15s ease;
+    margin-right:6px;
+    font-size:0.65rem;
+  }
+  .month-title.open .m-chevron{transform:rotate(90deg);}
+  .month-title .m-sum{
+    font-size:0.68rem;
+    color:#75695a;
+    font-weight:400;
+  }
+  .month-body{display:none;}
+  .month-body.open{display:block;}
+  tr.month-sum td{
+    font-weight:700;
+    background:#f1ece1;
+    border-bottom:2px solid var(--ink);
+    color:var(--brass-dark);
+    font-size:0.78rem;
+  }
+  .msg{
+    font-family:var(--mono);
+    font-size:0.72rem;
+    color:var(--brass-dark);
+    min-height:16px;
+    margin-top:8px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Stundenzettel</h1>
+    <div class="stamp" id="dateStamp">—</div>
+  </header>
+  <div class="sub">Arbeitszeit &amp; Verdienst — Tageseintr&auml;ge</div>
+
+  <div class="card">
+    <h2>Neuer Eintrag</h2>
+    <div class="grid">
+      <div class="field">
+        <label for="date">Datum</label>
+        <input type="date" id="date">
+      </div>
+      <div class="field">
+        <label for="wage">Stundenlohn (CHF)</label>
+        <input type="number" id="wage" step="0.01" value="36.50">
+      </div>
+      <div class="field">
+        <label for="start">Beginn</label>
+        <input type="time" id="start">
+      </div>
+      <div class="field">
+        <label for="end">Ende</label>
+        <input type="time" id="end">
+      </div>
+      <div class="field full">
+        <label for="pause">Pause (Minuten)</label>
+        <input type="number" id="pause" step="1" value="30">
+      </div>
+    </div>
+    <div class="preview">
+      <span id="previewHours">— Std.</span>
+      <span id="previewPay">— CHF</span>
+    </div>
+    <button id="addBtn">Eintrag speichern</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card">
+    <h2>Übersicht</h2>
+    <div id="tableWrap"><div class="empty">Noch keine Eintr&auml;ge.</div></div>
+    <div class="totals">
+      <div>
+        <div class="label">Stunden gesamt</div>
+        <div class="num" id="totalHours">0.00</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">Verdienst gesamt</div>
+        <div class="num" id="totalPay">CHF 0.00</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const dateEl = document.getElementById('date');
+const wageEl = document.getElementById('wage');
+const startEl = document.getElementById('start');
+const endEl = document.getElementById('end');
+const pauseEl = document.getElementById('pause');
+const addBtn = document.getElementById('addBtn');
+const msgEl = document.getElementById('msg');
+const tableWrap = document.getElementById('tableWrap');
+const totalHoursEl = document.getElementById('totalHours');
+const totalPayEl = document.getElementById('totalPay');
+const previewHours = document.getElementById('previewHours');
+const previewPay = document.getElementById('previewPay');
+const dateStamp = document.getElementById('dateStamp');
+
+function toDDMMYY(iso){
+  if(!iso) return '';
+  const [y,m,d] = iso.split('-');
+  return `${d}.${m}.${y.slice(2)}`;
+}
+function fromDDMMYY_to_ISO(s){
+  // helper not needed for storage; storage keeps ISO
+}
+
+function computeHours(start,end,pauseMin){
+  if(!start || !end) return null;
+  const [sh,sm] = start.split(':').map(Number);
+  const [eh,em] = end.split(':').map(Number);
+  let startMin = sh*60+sm;
+  let endMin = eh*60+em;
+  if(endMin < startMin) endMin += 24*60; // over midnight
+  let total = endMin - startMin - (Number(pauseMin)||0);
+  if(total < 0) total = 0;
+  return total/60;
+}
+
+function updatePreview(){
+  const hours = computeHours(startEl.value, endEl.value, pauseEl.value);
+  const wage = Number(wageEl.value)||0;
+  if(hours === null){
+    previewHours.textContent = '— Std.';
+    previewPay.textContent = '— CHF';
+    return;
+  }
+  previewHours.textContent = hours.toFixed(2) + ' Std.';
+  previewPay.textContent = 'CHF ' + (hours*wage).toFixed(2);
+}
+[startEl,endEl,pauseEl,wageEl].forEach(el => el.addEventListener('input', updatePreview));
+
+const STORAGE_KEY = 'stundenzettel_entries';
+
+async function loadEntries(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){
+    return [];
+  }
+}
+async function saveEntries(entries){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    return {ok:true, persisted:true};
+  }catch(e){
+    msgEl.textContent = 'Fehler beim Speichern: ' + (e && e.message ? e.message : e);
+    return {ok:false, persisted:false};
+  }
+}
+
+const MONTH_NAMES = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+
+function monthLabel(iso){
+  const [y,m] = iso.split('-');
+  return MONTH_NAMES[Number(m)-1] + ' ' + y;
+}
+
+function render(entries){
+  if(!entries.length){
+    tableWrap.innerHTML = '<div class="empty">Noch keine Eintr&auml;ge.</div>';
+    totalHoursEl.textContent = '0.00';
+    totalPayEl.textContent = 'CHF 0.00';
+    return;
+  }
+  const sorted = [...entries].sort((a,b)=> a.date.localeCompare(b.date));
+
+  // group by YYYY-MM
+  const groups = {};
+  sorted.forEach(e=>{
+    const key = e.date.slice(0,7);
+    (groups[key] = groups[key] || []).push(e);
+  });
+
+  let totalHours = 0, totalPay = 0;
+  let html = '';
+
+  const currentMonthKey = new Date().toISOString().slice(0,7);
+
+  Object.keys(groups).sort().forEach(key=>{
+    const list = groups[key];
+    let mHours = 0, mPay = 0;
+    let rows = '';
+    list.forEach(e=>{
+      mHours += e.hours;
+      mPay += e.pay;
+      const hasDetail = e.start && e.end;
+      rows += `<tr class="row-main" data-id="${e.id}">
+        <td><span class="chevron">▸</span>${toDDMMYY(e.date)}</td>
+        <td class="num">${e.hours.toFixed(2)}</td>
+        <td class="num">${e.pay.toFixed(2)}</td>
+        <td><button class="del" data-id="${e.id}" title="löschen">✕</button></td>
+      </tr>
+      <tr class="row-detail" data-id="${e.id}" style="display:none">
+        <td colspan="4">
+          ${hasDetail ? `<div class="inner">
+            <div class="stat"><label>Beginn</label><span>${e.start}</span></div>
+            <div class="stat"><label>Pause</label><span>${e.pause ?? 0} min</span></div>
+            <div class="stat"><label>Ende</label><span>${e.end}</span></div>
+          </div>` : `<div class="missing">Keine Detailzeiten gespeichert für diesen Tag.</div>`}
+        </td>
+      </tr>`;
+    });
+    totalHours += mHours;
+    totalPay += mPay;
+
+    const isCurrent = key === currentMonthKey;
+    html += `<div class="month-title${isCurrent ? ' open' : ''}" data-month="${key}">
+      <span><span class="m-chevron">▸</span>${monthLabel(key + '-01')}</span>
+      <span class="m-sum">${mHours.toFixed(2)} Std. · CHF ${mPay.toFixed(2)}</span>
+    </div>
+    <div class="month-body${isCurrent ? ' open' : ''}" data-month="${key}">
+    <table>
+      <thead><tr><th>Datum</th><th class="num">Std.</th><th class="num">CHF</th><th></th></tr></thead>
+      <tbody>${rows}
+      <tr class="month-sum">
+        <td>Monat</td>
+        <td class="num">${mHours.toFixed(2)}</td>
+        <td class="num">${mPay.toFixed(2)}</td>
+        <td></td>
+      </tr>
+      </tbody>
+    </table>
+    </div>`;
+  });
+
+  tableWrap.innerHTML = html;
+  totalHoursEl.textContent = totalHours.toFixed(2);
+  totalPayEl.textContent = 'CHF ' + totalPay.toFixed(2);
+
+  tableWrap.querySelectorAll('.month-title').forEach(title=>{
+    title.addEventListener('click', ()=>{
+      const key = title.getAttribute('data-month');
+      const body = tableWrap.querySelector(`.month-body[data-month="${key}"]`);
+      title.classList.toggle('open');
+      body.classList.toggle('open');
+    });
+  });
+
+  tableWrap.querySelectorAll('.row-main').forEach(row=>{
+    row.addEventListener('click', (evt)=>{
+      if(evt.target.closest('.del')) return;
+      const id = row.getAttribute('data-id');
+      const detail = tableWrap.querySelector(`.row-detail[data-id="${id}"]`);
+      const isOpen = row.classList.contains('open');
+      tableWrap.querySelectorAll('.row-main.open').forEach(r=>{
+        r.classList.remove('open');
+        tableWrap.querySelector(`.row-detail[data-id="${r.getAttribute('data-id')}"]`).style.display='none';
+      });
+      if(!isOpen){
+        row.classList.add('open');
+        detail.style.display = '';
+      }
+    });
+  });
+
+  tableWrap.querySelectorAll('.del').forEach(btn=>{
+    btn.addEventListener('click', async (evt)=>{
+      evt.stopPropagation();
+      const id = btn.getAttribute('data-id');
+      const current = await loadEntries();
+      const next = current.filter(e=>e.id !== id);
+      await saveEntries(next);
+      render(next);
+    });
+  });
+}
+
+addBtn.addEventListener('click', async ()=>{
+  const hours = computeHours(startEl.value, endEl.value, pauseEl.value);
+  const wage = Number(wageEl.value);
+  if(!dateEl.value || hours === null || !wage){
+    msgEl.textContent = 'Bitte Datum, Beginn, Ende und Stundenlohn ausfüllen.';
+    return;
+  }
+  addBtn.disabled = true;
+  const entries = await loadEntries();
+  const entry = {
+    id: Date.now().toString(),
+    date: dateEl.value,
+    start: startEl.value,
+    end: endEl.value,
+    pause: Number(pauseEl.value)||0,
+    wage: wage,
+    hours: hours,
+    pay: hours*wage
+  };
+  // replace existing entry for same date if present
+  const filtered = entries.filter(e=>e.date !== entry.date);
+  filtered.push(entry);
+  const ok = await saveEntries(filtered);
+  if(ok.ok){
+    render(filtered);
+    if(ok.persisted){
+      msgEl.textContent = 'Gespeichert ✓ (' + toDDMMYY(entry.date) + ')';
+      setTimeout(()=>msgEl.textContent='', 2500);
+    }
+    // if not persisted, saveEntries already left a warning message in msgEl
+  }
+  addBtn.disabled = false;
+});
+
+(async function init(){
+  const today = new Date();
+  dateStamp.textContent = today.toLocaleDateString('de-CH');
+  dateEl.value = '2026-07-13';
+  startEl.value = '13:54';
+  endEl.value = '22:44';
+  pauseEl.value = 30;
+  wageEl.value = 36.50;
+  const entries = await loadEntries();
+  render(entries);
+  updatePreview();
+})();
+</script>
+</body>
+</html>
